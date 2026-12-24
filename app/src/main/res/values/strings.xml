@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">TURFA AI</string>
+    <string name="app_tagline">Your Personal Intelligent AI Assistant</string>
+    <string name="accessibility_service_description">Allows TURFA AI to perform authorized on-screen actions such as scrolling, tapping, typing text, and reading active screen context when triggered by you.</string>
+    <string name="notification_listener_label">TURFA AI Notification Assistant</string>
+    <string name="live_wallpaper_label">TURFA AI Neural Orb</string>
+    <string name="live_wallpaper_description">Interactive futuristic TURFA AI cosmic neural orb live wallpaper.</string>
+</resources>
