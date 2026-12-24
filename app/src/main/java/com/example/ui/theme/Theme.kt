@@ -103,13 +103,31 @@ fun ArfinAiTheme(
     val opt = ArfinThemeCatalog.resolve(accentTheme)
 
     val colorScheme = if (useDark) {
-        val bg = if (isAmoledBlack) Color(0xFF000000) else opt.bgDark
-        val surface = if (isAmoledBlack) Color(0xFF08080A) else opt.bgDark.copy(alpha = 0.94f)
-        val surfaceVar = if (isAmoledBlack) Color(0xFF121216) else Color(0xFF172033)
+        val bg = if (isAmoledBlack) Color(0xFF000000) else opt.bgDark.copy(
+            red = (opt.bgDark.red * 0.72f).coerceIn(0f, 1f),
+            green = (opt.bgDark.green * 0.72f).coerceIn(0f, 1f),
+            blue = (opt.bgDark.blue * 0.78f).coerceIn(0f, 1f)
+        )
+        val surface = if (isAmoledBlack) Color(0xFF0A0B10) else Color(
+            red = (opt.bgDark.red + 0.045f).coerceIn(0f, 1f),
+            green = (opt.bgDark.green + 0.05f).coerceIn(0f, 1f),
+            blue = (opt.bgDark.blue + 0.08f).coerceIn(0f, 1f)
+        )
+        val surfaceVar = if (isAmoledBlack) Color(0xFF14161F) else Color(
+            red = (opt.bgDark.red + 0.085f).coerceIn(0f, 1f),
+            green = (opt.bgDark.green + 0.095f).coerceIn(0f, 1f),
+            blue = (opt.bgDark.blue + 0.14f).coerceIn(0f, 1f)
+        )
+        val surfaceHighest = if (isAmoledBlack) Color(0xFF1C202B) else Color(
+            red = (opt.bgDark.red + 0.12f).coerceIn(0f, 1f),
+            green = (opt.bgDark.green + 0.135f).coerceIn(0f, 1f),
+            blue = (opt.bgDark.blue + 0.19f).coerceIn(0f, 1f)
+        )
+        val glowBorder = if (isAmoledBlack) opt.primary.copy(alpha = 0.28f) else opt.secondary.copy(alpha = 0.26f)
         darkColorScheme(
             primary = opt.primary,
             onPrimary = Color.White,
-            primaryContainer = opt.primary.copy(alpha = 0.18f),
+            primaryContainer = opt.primary.copy(alpha = 0.22f),
             onPrimaryContainer = opt.secondary,
             secondary = opt.secondary,
             onSecondary = Color(0xFF05080F),
@@ -122,7 +140,13 @@ fun ArfinAiTheme(
             onSurface = TextPrimaryDark,
             surfaceVariant = surfaceVar,
             onSurfaceVariant = TextSecondaryDark,
-            outline = if (isAmoledBlack) Color(0xFF26262E) else ArfinBorderDark,
+            surfaceContainerLowest = bg,
+            surfaceContainerLow = surface,
+            surfaceContainer = surface,
+            surfaceContainerHigh = surfaceVar,
+            surfaceContainerHighest = surfaceHighest,
+            outline = glowBorder,
+            outlineVariant = if (isAmoledBlack) Color(0xFF232836) else ArfinBorderDark.copy(alpha = 0.72f),
             error = ArfinCoral
         )
     } else {

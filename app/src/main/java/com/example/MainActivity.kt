@@ -105,7 +105,7 @@ private val mayaDrawerSections = listOf(
             NavTab("terminal", "Terminal", Icons.Default.Terminal),
             NavTab("games", "Games with TURFA", Icons.Default.Castle),
             NavTab("image_gen", "Image Art", Icons.Default.AutoAwesome),
-            NavTab("study", "Study Board", Icons.Default.School),
+            NavTab("study", "Class & Study Studio", Icons.Default.School),
             NavTab("research", "Web Research", Icons.Default.Public),
             NavTab("agent", "Agent Mode", Icons.Default.SmartToy),
             NavTab("memory", "Memory Vault", Icons.Default.Psychology),
@@ -514,7 +514,11 @@ class MainActivity : ComponentActivity() {
                                                 ArfinFilesScreen(viewModel = workspaceViewModel, onBack = { navController.popBackStack() })
                                             }
                                             composable("study") {
-                                                ArfinStudyScreen(viewModel = workspaceViewModel, onBack = { navController.popBackStack() })
+                                                ArfinStudyScreen(
+                                                    viewModel = workspaceViewModel,
+                                                    onBack = { navController.popBackStack() },
+                                                    onSpeakText = { text -> mainViewModel.speakText(text) }
+                                                )
                                             }
                                             composable("agent") {
                                                 ArfinAgentScreen(viewModel = workspaceViewModel, onBack = { navController.popBackStack() })

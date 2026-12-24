@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/arfin_icon_fg_1797338227240"
+        android:drawable="@drawable/turfa_launcher_icon"
         android:gravity="center" />
 </layer-list>

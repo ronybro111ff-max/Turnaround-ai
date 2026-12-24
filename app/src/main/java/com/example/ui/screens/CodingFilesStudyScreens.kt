@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -378,9 +379,11 @@ fun ArfinFilesScreen(
 @Composable
 fun ArfinStudyScreen(
     viewModel: ArfinWorkspaceViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onSpeakText: (String) -> Unit = {}
 ) {
     val studyState by viewModel.studyUiState.collectAsStateWithLifecycle()
+    var activeTab by remember { mutableIntStateOf(0) } // 0 = Class Studio, 1 = AI Study, 2 = Whiteboard
     var topic by remember { mutableStateOf("") }
     var strokes by remember { mutableStateOf<List<Pair<Color, List<Offset>>>>(emptyList()) }
     var currentStroke by remember { mutableStateOf<List<Offset>>(emptyList()) }
@@ -388,7 +391,7 @@ fun ArfinStudyScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Study Mode & Whiteboard") },
+            title = { Text("Class & Study Studio") },
             navigationIcon = {
                 IconButton(onClick = onBack, modifier = Modifier.testTag("study_back_button")) {
                     Icon(Icons.Default.ArrowBackIosNew, contentDescription = "Back")
@@ -396,129 +399,203 @@ fun ArfinStudyScreen(
             }
         )
 
+        TabRow(selectedTabIndex = activeTab) {
+            Tab(
+                selected = activeTab == 0,
+                onClick = { activeTab = 0 },
+                text = { Text("ক্লাস নেওয়া") },
+                modifier = Modifier.testTag("study_tab_class")
+            )
+            Tab(
+                selected = activeTab == 1,
+                onClick = { activeTab = 1 },
+                text = { Text("AI নোটস") },
+                modifier = Modifier.testTag("study_tab_ai")
+            )
+            Tab(
+                selected = activeTab == 2,
+                onClick = { activeTab = 2 },
+                text = { Text("হোয়াইটবোর্ড") },
+                modifier = Modifier.testTag("study_tab_board")
+            )
+        }
+
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(bottom = 28.dp)
+            contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp)
         ) {
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = topic,
-                        onValueChange = { topic = it },
-                        label = { Text("Math, Science, Coding, or Language lesson") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f).testTag("study_topic_input")
+            if (activeTab == 0) {
+                item {
+                    ClassTeachingStudioSection(
+                        topic = topic,
+                        onTopicChange = { topic = it },
+                        onGenerateAiLesson = { query ->
+                            viewModel.generateStudyLesson(query)
+                            activeTab = 1
+                        },
+                        onSpeakText = onSpeakText
                     )
-                    Button(
-                        onClick = { viewModel.generateStudyLesson(topic) },
-                        modifier = Modifier.heightIn(min = 56.dp).testTag("study_teach_button")
-                    ) {
-                        Text("Teach")
-                    }
                 }
             }
 
-            when (val st = studyState) {
-                is StudyUiState.Loading -> item {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp))
-                        Text("ARFIN Tutor is preparing formulas & concept diagram...")
-                    }
-                }
-                is StudyUiState.Error -> item {
-                    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                        Text(st.message, modifier = Modifier.padding(14.dp))
-                    }
-                }
-                is StudyUiState.Success -> {
-                    val lesson = st.lesson
-                    item {
-                        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)), modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(lesson.topic, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                Text(lesson.explanation, style = MaterialTheme.typography.bodyLarge)
-                                if (lesson.formulas.isNotEmpty()) {
-                                    Text("Key Formulas / Rules", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                                    lesson.formulas.forEach { f ->
-                                        Text("• $f", style = MaterialTheme.typography.labelMedium)
-                                    }
-                                }
-                                if (lesson.diagramNodes.isNotEmpty()) {
-                                    Text("Concept Flow Diagram", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                                    Text(lesson.diagramNodes.joinToString("  →  "), style = MaterialTheme.typography.bodyMedium)
-                                }
-                                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                    Text("Practice: ${lesson.practiceQuestion}", modifier = Modifier.padding(10.dp))
-                                }
-                            }
+            if (activeTab == 1) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = topic,
+                            onValueChange = { topic = it },
+                            label = { Text("Math, Science, Coding, or Language lesson") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("study_topic_input")
+                        )
+                        Button(
+                            onClick = { viewModel.generateStudyLesson(topic) },
+                            modifier = Modifier.heightIn(min = 56.dp).testTag("study_teach_button")
+                        ) {
+                            Text("Teach")
                         }
                     }
                 }
-                StudyUiState.Idle -> {}
             }
 
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Interactive Whiteboard", style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(Color(0xFF00E5FF), Color(0xFFF59E0B), Color(0xFF10B981), Color.White).forEach { col ->
+            if (activeTab == 1) {
+                when (val st = studyState) {
+                    is StudyUiState.Loading -> item {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                            Text("TURFA Tutor is preparing formulas & concept diagram...")
+                        }
+                    }
+                    is StudyUiState.Error -> item {
+                        Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                            Text(st.message, modifier = Modifier.padding(14.dp))
+                        }
+                    }
+                    is StudyUiState.Success -> {
+                        val lesson = st.lesson
+                        item {
                             Surface(
-                                onClick = { brushColor = col },
-                                color = col,
-                                shape = RoundedCornerShape(50),
-                                border = if (brushColor == col) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-                                modifier = Modifier.size(28.dp)
-                            ) {}
-                        }
-                        TextButton(onClick = { strokes = emptyList(); currentStroke = emptyList() }) {
-                            Text("Clear")
-                        }
-                    }
-                }
-            }
-
-            item {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFF0A1120),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(260.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .testTag("study_whiteboard_canvas")
-                ) {
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .pointerInput(brushColor) {
-                                detectDragGestures(
-                                    onDragStart = { offset -> currentStroke = listOf(offset) },
-                                    onDrag = { change, _ ->
-                                        change.consume()
-                                        currentStroke = currentStroke + change.position
-                                    },
-                                    onDragEnd = {
-                                        if (currentStroke.isNotEmpty()) {
-                                            strokes = strokes + (brushColor to currentStroke)
-                                            currentStroke = emptyList()
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(lesson.topic, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                        IconButton(onClick = { onSpeakText(lesson.explanation) }) {
+                                            Icon(Icons.Default.VolumeUp, contentDescription = "Read lesson aloud")
                                         }
                                     }
-                                )
-                            }
-                    ) {
-                        (strokes + (brushColor to currentStroke)).forEach { (color, pts) ->
-                            if (pts.size > 1) {
-                                val path = Path().apply {
-                                    moveTo(pts.first().x, pts.first().y)
-                                    pts.drop(1).forEach { lineTo(it.x, it.y) }
+                                    Text(lesson.explanation, style = MaterialTheme.typography.bodyLarge)
+                                    if (lesson.formulas.isNotEmpty()) {
+                                        Text("Key Formulas / Rules", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                                        lesson.formulas.forEach { f ->
+                                            Text("• $f", style = MaterialTheme.typography.labelMedium)
+                                        }
+                                    }
+                                    if (lesson.diagramNodes.isNotEmpty()) {
+                                        Text("Concept Flow Diagram", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                                        Text(lesson.diagramNodes.joinToString("  →  "), style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                        Text("Practice: ${lesson.practiceQuestion}", modifier = Modifier.padding(10.dp))
+                                    }
                                 }
-                                drawPath(path, color = color, style = Stroke(width = 6f, cap = StrokeCap.Round))
+                            }
+                        }
+                    }
+                    StudyUiState.Idle -> item {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                "উপরে যেকোনো বিষয় লিখে 'Teach' চাপুন — তুরফা সূত্র, ডায়াগ্রাম ও অনুশীলন প্রশ্ন তৈরি করে দেবে।",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (activeTab == 2) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Interactive Whiteboard", style = MaterialTheme.typography.titleMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            listOf(Color(0xFF00E5FF), Color(0xFFF59E0B), Color(0xFF10B981), Color.White).forEach { col ->
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clickable { brushColor = col },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Surface(
+                                        color = col,
+                                        shape = RoundedCornerShape(50),
+                                        border = if (brushColor == col) BorderStroke(2.5.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                        modifier = Modifier.size(28.dp)
+                                    ) {}
+                                }
+                            }
+                            TextButton(onClick = { strokes = emptyList(); currentStroke = emptyList() }) {
+                                Text("Clear")
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF0A1120),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(420.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .testTag("study_whiteboard_canvas")
+                    ) {
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .pointerInput(brushColor) {
+                                    detectDragGestures(
+                                        onDragStart = { offset -> currentStroke = listOf(offset) },
+                                        onDrag = { change, _ ->
+                                            change.consume()
+                                            currentStroke = currentStroke + change.position
+                                        },
+                                        onDragEnd = {
+                                            if (currentStroke.isNotEmpty()) {
+                                                strokes = strokes + (brushColor to currentStroke)
+                                                currentStroke = emptyList()
+                                            }
+                                        }
+                                    )
+                                }
+                        ) {
+                            (strokes + (brushColor to currentStroke)).forEach { (color, pts) ->
+                                if (pts.size > 1) {
+                                    val path = Path().apply {
+                                        moveTo(pts.first().x, pts.first().y)
+                                        pts.drop(1).forEach { lineTo(it.x, it.y) }
+                                    }
+                                    drawPath(path, color = color, style = Stroke(width = 6f, cap = StrokeCap.Round))
+                                }
                             }
                         }
                     }

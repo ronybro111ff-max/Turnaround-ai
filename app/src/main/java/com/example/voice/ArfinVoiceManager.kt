@@ -162,7 +162,7 @@ class ArfinVoiceManager(
         }
     }
 
-    fun scheduleHandsFreeRearm(delayMs: Long = 520L) {
+    fun scheduleHandsFreeRearm(delayMs: Long = 180L) {
         if (!_handsFreeEnabled.value) return
         val onRes = hfOnResult ?: return
         val onErr = hfOnError ?: {}
@@ -289,7 +289,7 @@ class ArfinVoiceManager(
         onSpeechFinishedCallback = null
         onDone?.invoke()
         if (_handsFreeEnabled.value && currentSettings.voiceOutputEnabled && currentSettings.autoListening) {
-            scheduleHandsFreeRearm(520L)
+            scheduleHandsFreeRearm(180L)
         }
     }
 
@@ -314,7 +314,6 @@ class ArfinVoiceManager(
         if (systemTtsSupportsTargetLocale) {
             runCatching {
                 val targetPrefix = langTag.substringBefore("-").lowercase()
-                val isFemaleUser = settings.userGender.equals("Female", ignoreCase = true)
                 val preferredVoice = tts?.voices
                     ?.filter { v -> v.locale.language.equals(targetPrefix, ignoreCase = true) }
                     ?.sortedWith(
@@ -322,11 +321,10 @@ class ArfinVoiceManager(
                             .thenBy { it.isNetworkConnectionRequired }
                             .thenByDescending { it.name.contains("bn-bd", ignoreCase = true) }
                             .thenByDescending {
-                                if (isFemaleUser) {
-                                    it.name.contains("male", ignoreCase = true) && !it.name.contains("female", ignoreCase = true)
-                                } else {
-                                    it.name.contains("female", ignoreCase = true) || it.name.contains("x-bn", ignoreCase = true)
-                                }
+                                val lower = it.name.lowercase()
+                                lower.contains("female") || lower.contains("x-bn") ||
+                                    lower.contains("tanisha") || lower.contains("nabanita") ||
+                                    (!lower.contains("male") && !lower.contains("bashkar") && !lower.contains("pradeep"))
                             }
                     )
                     ?.firstOrNull()
@@ -340,9 +338,9 @@ class ArfinVoiceManager(
         val clonePitchMult = if (settings.clonedVoiceEnabled && clonedVoice != null) clonedVoice.pitchMultiplier else 1.0f
         val cloneRateMult = if (settings.clonedVoiceEnabled && clonedVoice != null) clonedVoice.rateMultiplier else 1.0f
         val emotion = ArfinEmotionEngine.profileForMood(settings.emotionMood, settings.emotionScore)
-        val genderPitchMult = if (settings.userGender.equals("Female", ignoreCase = true)) 0.88f else 1.15f
-        tts?.setPitch((settings.voicePitch * (preset?.pitchBias ?: 1.0f) * clonePitchMult * emotion.pitchFactor * genderPitchMult).coerceIn(0.5f, 2.0f))
-        tts?.setSpeechRate((settings.voiceSpeed * (preset?.rateBias ?: 1.0f) * cloneRateMult * emotion.rateFactor).coerceIn(0.5f, 2.0f))
+        val femalePitchMult = 1.08f
+        tts?.setPitch((settings.voicePitch * (preset?.pitchBias ?: 1.0f) * clonePitchMult * emotion.pitchFactor * femalePitchMult).coerceIn(0.6f, 2.0f))
+        tts?.setSpeechRate((settings.voiceSpeed * (preset?.rateBias ?: 1.0f) * cloneRateMult * emotion.rateFactor).coerceIn(0.55f, 2.0f))
     }
 
     fun speak(
@@ -387,11 +385,14 @@ class ArfinVoiceManager(
             settings.clonedVoiceEnabled && it.remoteVoiceId.isNotBlank()
         }
 
-        if (!hasCartesia && !hasElevenLabs) {
-            _activeEngineUsed.value = normalizedEngine
-            _lastError.value = "ভয়েস চালানোর জন্য Settings-এ Cartesia অথবা ElevenLabs API Key সেট করুন।"
-            _voiceState.value = VoiceState.IDLE
-            finishPlaybackAndMaybeRearm(onDone)
+        if (normalizedEngine == "Permanent Voice" || (!hasCartesia && !hasElevenLabs)) {
+            speakSystemTts(
+                cleanText = cleanText,
+                settings = settings,
+                activeClonedVoice = activeClonedVoice,
+                geminiFailureNote = null,
+                onDone = onDone
+            )
             return
         }
 
@@ -456,9 +457,14 @@ class ArfinVoiceManager(
                     lastErr = "$provider ভয়েস এরর: ${e.message}"
                 }
             }
-            _lastError.value = lastErr ?: "Cartesia/ElevenLabs ভয়েস চালু করা যায়নি।"
-            _voiceState.value = VoiceState.IDLE
-            finishPlaybackAndMaybeRearm(onDone)
+            // Permanent voice fallback so replies are still spoken aloud if cloud TTS has a transient error
+            speakSystemTts(
+                cleanText = cleanText,
+                settings = settings,
+                activeClonedVoice = activeClonedVoice,
+                geminiFailureNote = lastErr,
+                onDone = onDone
+            )
         }
     }
 
@@ -974,6 +980,10 @@ class ArfinVoiceManager(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, settings.voiceLanguage)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            // Fast end-of-speech detection so TURFA answers immediately after the user stops speaking
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 600L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 450L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 350L)
         }
         try {
             _voiceState.value = VoiceState.LISTENING
@@ -1038,22 +1048,22 @@ class ArfinVoiceManager(
                     _rmsLevel.value = norm
                     rmsSamples.add((norm * 10f) - 2f)
 
-                    if (elapsedMs >= 450L) {
+                    if (elapsedMs >= 250L) {
                         if (amp > peakAmp) peakAmp = amp
-                        if (amp > 1400) {
+                        if (amp > 1200) {
                             speechDetected = true
                             silenceMs = 0L
                         } else if (speechDetected) {
-                            val quietCutoff = maxOf(650, (peakAmp * 0.14f).toInt())
+                            val quietCutoff = maxOf(620, (peakAmp * 0.16f).toInt())
                             if (amp < quietCutoff) {
-                                silenceMs += 90L
+                                silenceMs += 60L
                             } else {
                                 silenceMs = 0L
                             }
                         }
                     }
 
-                    if (autoStopOnSilence && speechDetected && silenceMs >= 1650L) {
+                    if (autoStopOnSilence && speechDetected && silenceMs >= 700L) {
                         stopVoiceRecordingFallbackAndProcess()
                         break
                     }
@@ -1065,9 +1075,9 @@ class ArfinVoiceManager(
                         _partialTranscript.value = ""
                         _voiceState.value = VoiceState.IDLE
                         if (_handsFreeEnabled.value) {
-                            scheduleHandsFreeRearm(650L)
+                            scheduleHandsFreeRearm(450L)
                         } else {
-                            val noMicMsg = "মাইকে কোনো শব্দ আসেনি — এমুলেটরে মাইক না থাকলে নিচের বক্সে লিখে কথা বলো, আরফিন মুখেই উত্তর দেবে!"
+                            val noMicMsg = "মাইকে কোনো শব্দ আসেনি — এমুলেটরে মাইক না থাকলে নিচের বক্সে লিখে কথা বলো, তুরফা মুখেই উত্তর দেবে!"
                             _lastError.value = noMicMsg
                             onError(noMicMsg)
                         }
@@ -1079,8 +1089,8 @@ class ArfinVoiceManager(
                         break
                     }
 
-                    delay(90L)
-                    elapsedMs += 90L
+                    delay(60L)
+                    elapsedMs += 60L
                 }
             }
         } catch (e: Exception) {

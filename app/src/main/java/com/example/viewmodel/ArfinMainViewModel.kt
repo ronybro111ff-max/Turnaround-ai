@@ -139,7 +139,7 @@ class ArfinMainViewModel(application: Application) : AndroidViewModel(applicatio
         if (com.example.voice.resolveElevenLabsApiKey(credentialStore.getSecret(SecureCredentialStore.KEY_ELEVENLABS_API_KEY)).isNotBlank()) {
             "ElevenLabs API Key পাওয়া গেছে — কানেক্ট করতে Test চাপুন।"
         } else {
-            "ElevenLabs API Key সেট করা হয়নি।"
+            "ElevenLabs API Key সেট করা হয়নি (ঐচ্ছিক)।"
         }
     )
     val elevenLabsStatus: StateFlow<String> = _elevenLabsStatus.asStateFlow()
@@ -154,7 +154,7 @@ class ArfinMainViewModel(application: Application) : AndroidViewModel(applicatio
         if (com.example.voice.resolveCartesiaApiKey(credentialStore.getSecret(SecureCredentialStore.KEY_CARTESIA_API_KEY)).isNotBlank()) {
             "Cartesia API Key পাওয়া গেছে — কানেক্ট করতে Test চাপুন।"
         } else {
-            "Cartesia API Key সেট করা হয়নি।"
+            "Cartesia API Key সেট করা হয়নি (ঐচ্ছিক)।"
         }
     )
     val cartesiaStatus: StateFlow<String> = _cartesiaStatus.asStateFlow()
@@ -1190,7 +1190,15 @@ class ArfinMainViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun completeOnboarding() {
         viewModelScope.launch {
-            settingsStore.updateSettings { it.copy(onboardingCompleted = true, setupV2Completed = true) }
+            settingsStore.updateSettings {
+                it.copy(
+                    onboardingCompleted = true,
+                    setupV2Completed = true,
+                    voiceOutputEnabled = true,
+                    autoListening = true,
+                    startupVoiceEnabled = true
+                )
+            }
         }
     }
 

@@ -511,6 +511,10 @@ fun displayMayaVoiceName(voiceId: String): String = when (voiceId.trim()) {
 }
 
 fun normalizeVoiceEngine(raw: String): String = when {
+    raw.equals("Permanent Voice", ignoreCase = true) ||
+        raw.equals("Permanent", ignoreCase = true) ||
+        raw.equals("Built-in", ignoreCase = true) ||
+        raw.equals("Device Voice", ignoreCase = true) -> "Permanent Voice"
     raw.equals("ElevenLabs", ignoreCase = true) ||
         raw.equals("Eleven Labs", ignoreCase = true) ||
         raw.equals("elevenlabs", ignoreCase = true) -> "ElevenLabs"

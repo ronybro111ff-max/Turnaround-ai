@@ -237,22 +237,48 @@ fun ArfinHomeScreen(
         }
     }
 
+    val bgBrush = if (isLightMode) {
+        Brush.verticalGradient(listOf(MayaIceTop, MayaIceMid, MayaIceBottom))
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                MaterialTheme.colorScheme.background,
+                MaterialTheme.colorScheme.surface,
+                MaterialTheme.colorScheme.background
+            )
+        )
+    }
+    val auraColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isLightMode) 0.06f else 0.22f)
+    val auraSecondary = MaterialTheme.colorScheme.secondary.copy(alpha = if (isLightMode) 0.04f else 0.14f)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                if (isLightMode) {
-                    Brush.verticalGradient(listOf(MayaIceTop, MayaIceMid, MayaIceBottom))
-                } else {
-                    Brush.verticalGradient(listOf(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.surface))
-                }
-            )
+            .background(bgBrush)
     ) {
-        // Subtle HUD wireframe geometry backdrop behind Orb (Screenshot 1 signature)
-        val lineTint = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+        // Subtle HUD wireframe geometry + dark-mode ambient glow behind Orb
+        val lineTint = MaterialTheme.colorScheme.primary.copy(alpha = if (isLightMode) 0.08f else 0.16f)
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(auraColor, Color.Transparent),
+                    center = Offset(w * 0.50f, h * 0.36f),
+                    radius = w * 0.85f
+                ),
+                radius = w * 0.85f,
+                center = Offset(w * 0.50f, h * 0.36f)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(auraSecondary, Color.Transparent),
+                    center = Offset(w * 0.85f, h * 0.78f),
+                    radius = w * 0.65f
+                ),
+                radius = w * 0.65f,
+                center = Offset(w * 0.85f, h * 0.78f)
+            )
             drawCircle(
                 color = lineTint,
                 radius = w * 0.62f,

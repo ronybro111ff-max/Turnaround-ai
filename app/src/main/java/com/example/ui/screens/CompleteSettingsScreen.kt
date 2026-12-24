@@ -268,7 +268,7 @@ fun CompleteSettingsScreen(
 
             // B. VOICE SETTINGS (CARTESIA & ELEVENLABS)
             item {
-                SettingsSectionCard("B", "B. Voice Engine (Cartesia & ElevenLabs)", "Cartesia Sonic-3 & ElevenLabs Multilingual v2 voice settings", expandedSection == "B", { expandedSection = if (expandedSection == "B") "" else "B" }) {
+                SettingsSectionCard("B", "B. Voice Engine", "Permanent Voice (No Key), Cartesia & ElevenLabs", expandedSection == "B", { expandedSection = if (expandedSection == "B") "" else "B" }) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
@@ -300,7 +300,7 @@ fun CompleteSettingsScreen(
                     }
                     SettingsChoiceRow(
                         "Speech Engine",
-                        listOf("Cartesia", "ElevenLabs"),
+                        listOf("Permanent Voice", "Cartesia", "ElevenLabs"),
                         normalizeVoiceEngine(settings.voiceEngine)
                     ) { v ->
                         save { it.copy(voiceEngine = v, clonedVoiceEnabled = false) }

@@ -2,19 +2,19 @@ package com.example
 
 import android.app.Application
 import android.util.Log
-import com.example.core.configureAppCheck
 import com.google.firebase.FirebaseApp
 
 /**
- * Ensures FirebaseApp (and App Check fallback) is initialized once at process startup,
- * before any Activity, Service, or BroadcastReceiver accesses Firebase.
+ * Ensures FirebaseApp is initialized once at process startup before any Activity or Service runs.
+ * IMPORTANT: Do NOT initialize Firebase App Check here! App Check MUST be configured inside
+ * MainActivity.onCreate(savedInstanceState) with the launch Intent so FIREBASE_APPCHECK_DEBUG_TOKEN
+ * is extracted and persisted synchronously before any Firebase AI Logic / Firestore call.
  */
 class TurfaApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         try {
-            val existing = FirebaseApp.getApps(this)
-            if (existing.isEmpty()) {
+            if (FirebaseApp.getApps(this).isEmpty()) {
                 val app = FirebaseApp.initializeApp(this)
                 if (app == null) {
                     Log.w(
@@ -22,9 +22,6 @@ class TurfaApplication : Application() {
                         "FirebaseApp.initializeApp returned null. Verify app/google-services.json is included in the APK build."
                     )
                 }
-            }
-            if (FirebaseApp.getApps(this).isNotEmpty()) {
-                configureAppCheck(this, null)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Safe Firebase startup initialization failed", e)

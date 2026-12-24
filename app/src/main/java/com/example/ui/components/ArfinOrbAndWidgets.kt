@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -58,23 +59,29 @@ fun NeumorphicSurface(
     elevation: Dp = 8.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val isDarkSurface = containerColor.luminance() < 0.45f
+    val shadowAmbient = if (isDarkSurface) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f) else MayaShadowDark.copy(alpha = 0.7f)
+    val shadowSpot = if (isDarkSurface) Color.Black.copy(alpha = 0.65f) else MayaShadowDark.copy(alpha = 0.7f)
+    val rimBorderColor = if (isDarkSurface) MaterialTheme.colorScheme.outline.copy(alpha = 0.68f) else MayaShadowLight.copy(alpha = 0.75f)
+    val effectiveColor = if (isDarkSurface) MaterialTheme.colorScheme.surfaceContainerHigh else containerColor
+
     val baseMod = modifier
         .shadow(
-            elevation = elevation,
+            elevation = if (isDarkSurface) (elevation + 2.dp) else elevation,
             shape = shape,
-            ambientColor = MayaShadowDark.copy(alpha = 0.7f),
-            spotColor = MayaShadowDark.copy(alpha = 0.7f)
+            ambientColor = shadowAmbient,
+            spotColor = shadowSpot
         )
         .clip(shape)
-        .background(containerColor)
+        .background(effectiveColor)
         .let { m ->
             if (onClick != null) m.clickable(onClick = onClick) else m
         }
 
     Surface(
         shape = shape,
-        color = containerColor,
-        border = BorderStroke(1.dp, MayaShadowLight.copy(alpha = 0.75f)),
+        color = effectiveColor,
+        border = BorderStroke(1.dp, rimBorderColor),
         modifier = baseMod
     ) {
         Box(content = content)
