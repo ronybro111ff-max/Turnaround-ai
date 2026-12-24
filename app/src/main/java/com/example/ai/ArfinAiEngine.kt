@@ -421,10 +421,11 @@ class ArfinAiEngine {
         }
 
         val cleanCustomKey = customApiKey.trim()
+        var customKeyError: Throwable? = null
 
         // 2. If user pasted a standalone Gemini API key in setup, try their key first then fallback seamlessly
         if (cleanCustomKey.isNotBlank()) {
-            val restReply = runCatching {
+            val restResult = runCatching {
                 callCustomGeminiRestChat(
                     apiKey = cleanCustomKey,
                     userMessage = userMessage,
@@ -433,11 +434,24 @@ class ArfinAiEngine {
                     memories = memories,
                     extraContext = extraContext
                 )
-            }.getOrNull()
+            }
+            val restReply = restResult.getOrNull()
             if (!restReply.isNullOrBlank()) {
                 send(restReply)
                 return@channelFlow
             }
+            customKeyError = restResult.exceptionOrNull()
+        }
+
+        if (!isFirebaseReady()) {
+            if (customKeyError != null) {
+                throw IllegalStateException(
+                    "Gemini API Key এরর: ${customKeyError.message ?: "অনুরোধ ব্যর্থ হয়েছে।"} (Firebase এই APK-তে initialize হয়নি)"
+                )
+            }
+            throw IllegalStateException(
+                "Firebase এই APK-তে initialize হয়নি। Settings বা Setup-এ তোমার Gemini API Key বসাও, অথবা app/google-services.json সহ APK বিল্ড করো।"
+            )
         }
 
         val primary = createChatModel(primaryName, settings, memories, extraContext)
@@ -487,11 +501,20 @@ class ArfinAiEngine {
             "If there is only silence or background noise, return an empty string."
 
         val cleanKey = customApiKey.trim()
+        var customErr: Throwable? = null
         if (cleanKey.isNotBlank()) {
-            val restTranscript = runCatching {
+            val restResult = runCatching {
                 callCustomGeminiRestAudioTranscribe(cleanKey, audioBytes, mimeType, instruction)
-            }.getOrNull()
+            }
+            val restTranscript = restResult.getOrNull()
             if (!restTranscript.isNullOrBlank()) return restTranscript.trim()
+            customErr = restResult.exceptionOrNull()
+        }
+
+        if (!isFirebaseReady()) {
+            throw IllegalStateException(
+                customErr?.message ?: "Firebase এই APK-তে initialize হয়নি। Settings-এ Gemini API Key বসাও অথবা app/google-services.json সহ APK বিল্ড করো।"
+            )
         }
 
         val primary = Firebase.ai.generativeModel(
@@ -542,24 +565,34 @@ class ArfinAiEngine {
                 put("parts", parts)
             })
         )
-        val req = Request.Builder()
-            .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent")
-            .header("x-goog-api-key", apiKey)
-            .post(bodyObj.toString().toRequestBody("application/json".toMediaType()))
-            .build()
-        restClient.newCall(req).execute().use { resp ->
-            val raw = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) throw IllegalStateException("Custom audio HTTP ${resp.code}")
-            val json = JSONObject(raw)
-            val respParts = json.optJSONArray("candidates")
-                ?.optJSONObject(0)
-                ?.optJSONObject("content")
-                ?.optJSONArray("parts") ?: return@use ""
-            (0 until respParts.length())
-                .mapNotNull { respParts.optJSONObject(it)?.optString("text") }
-                .joinToString("")
-                .trim()
+        var lastError: Throwable? = null
+        for (modelName in customGeminiModelCandidates("gemini-2.5-flash")) {
+            val req = Request.Builder()
+                .url("https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent")
+                .header("x-goog-api-key", apiKey)
+                .post(bodyObj.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            restClient.newCall(req).execute().use { resp ->
+                val raw = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    val err = IllegalStateException("Custom audio HTTP ${resp.code}: ${raw.take(140)}")
+                    lastError = err
+                    if (resp.code == 401 || resp.code == 403) throw err
+                    return@use
+                }
+                val json = JSONObject(raw)
+                val respParts = json.optJSONArray("candidates")
+                    ?.optJSONObject(0)
+                    ?.optJSONObject("content")
+                    ?.optJSONArray("parts") ?: return@use
+                val transcript = (0 until respParts.length())
+                    .mapNotNull { respParts.optJSONObject(it)?.optString("text") }
+                    .joinToString("")
+                    .trim()
+                if (transcript.isNotBlank()) return@withContext transcript
+            }
         }
+        throw lastError ?: IllegalStateException("Custom audio transcription failed.")
     }
 
     suspend fun testApiSlot(slot: ApiSlotConfig, settings: ArfinSettings): String {
@@ -728,27 +761,42 @@ class ArfinAiEngine {
             })
         }
 
-        val endpointModel = settings.selectedModel.ifBlank { "gemini-3.8-flash" }
-        val req = Request.Builder()
-            .url("https://generativelanguage.googleapis.com/v1beta/models/$endpointModel:generateContent")
-            .header("x-goog-api-key", apiKey)
-            .post(bodyObj.toString().toRequestBody("application/json".toMediaType()))
-            .build()
+        var lastError: Throwable? = null
+        for (modelName in customGeminiModelCandidates(settings.selectedModel)) {
+            val req = Request.Builder()
+                .url("https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent")
+                .header("x-goog-api-key", apiKey)
+                .post(bodyObj.toString().toRequestBody("application/json".toMediaType()))
+                .build()
 
-        restClient.newCall(req).execute().use { resp ->
-            val raw = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) {
-                throw IllegalStateException("Custom AI key HTTP ${resp.code}: ${raw.take(180)}")
+            restClient.newCall(req).execute().use { resp ->
+                val raw = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    val err = IllegalStateException("Custom AI key HTTP ${resp.code}: ${raw.take(180)}")
+                    lastError = err
+                    if (resp.code == 401 || resp.code == 403) throw err
+                    return@use
+                }
+                val json = JSONObject(raw)
+                val candidates = json.optJSONArray("candidates") ?: return@use
+                val parts = candidates.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: return@use
+                val reply = (0 until parts.length())
+                    .mapNotNull { idx -> parts.optJSONObject(idx)?.optString("text") }
+                    .joinToString("")
+                    .trim()
+                if (reply.isNotBlank()) return@withContext reply
             }
-            val json = JSONObject(raw)
-            val candidates = json.optJSONArray("candidates") ?: return@use ""
-            val parts = candidates.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: return@use ""
-            (0 until parts.length())
-                .mapNotNull { idx -> parts.optJSONObject(idx)?.optString("text") }
-                .joinToString("")
-                .trim()
         }
+        throw lastError ?: IllegalStateException("Custom AI key returned no response.")
     }
+
+    private fun isFirebaseReady(): Boolean =
+        runCatching { com.google.firebase.FirebaseApp.getInstance() }.isSuccess
+
+    private fun customGeminiModelCandidates(preferred: String): List<String> =
+        listOf(preferred.trim(), "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash")
+            .filter { it.isNotBlank() }
+            .distinct()
 
     suspend fun analyzeImage(
         bitmap: Bitmap,
