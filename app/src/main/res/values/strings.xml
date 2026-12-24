@@ -5,4 +5,5 @@
     <string name="notification_listener_label">TURFA AI Notification Assistant</string>
     <string name="live_wallpaper_label">TURFA AI Neural Orb</string>
     <string name="live_wallpaper_description">Interactive futuristic TURFA AI cosmic neural orb live wallpaper.</string>
+    <string name="default_web_client_id" translatable="false"></string>
 </resources>
