@@ -43,16 +43,16 @@ import java.net.UnknownHostException
 class ExampleUnitTest {
 
     @Test
-    fun `default settings ensure no mandatory login and correct ARFIN identity`() {
+    fun `default settings ensure no mandatory login and correct TURFA identity`() {
         val settings = ArfinSettings()
-        assertEquals("ARFIN", settings.assistantName)
-        assertEquals("Hey ARFIN", settings.wakeWord)
-        assertEquals("Goodnight ARFIN", settings.sleepCommand)
+        assertEquals("TURFA", settings.assistantName)
+        assertEquals("Hey TURFA", settings.wakeWord)
+        assertEquals("Goodnight TURFA", settings.sleepCommand)
         assertEquals("gemini-4-hydrogen", settings.selectedModel)
         assertEquals("Bengali", settings.defaultResponseLanguage)
         assertEquals("bn-BD", settings.voiceLanguage)
-        assertEquals("ARFIN Real Voice", settings.voiceEngine)
-        assertEquals("ARFIN Cloud Engine", settings.aiProvider)
+        assertEquals("Cartesia", settings.voiceEngine)
+        assertEquals("TURFA Cloud Engine", settings.aiProvider)
         assertTrue(settings.autoSpeakReplies)
         assertTrue(settings.localStorageOnly)
         assertTrue(settings.streamingEnabled)
@@ -64,14 +64,14 @@ class ExampleUnitTest {
         listOf("gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-argon").forEach { id ->
             val label = displayArfinModelName(id)
             assertFalse("Model UI label must not mention Gemini: $label", label.contains("gemini", ignoreCase = true))
-            assertTrue(label.startsWith("ARFIN"))
+            assertTrue(label.startsWith("TURFA"))
         }
-        assertEquals("Maya Real (প্রাণবন্ত)", displayMayaVoiceName("Aoede"))
-        assertEquals("Maya Soft (মিষ্টি)", displayMayaVoiceName("Kore"))
-        assertEquals("ARFIN Real Voice", normalizeVoiceEngine("Gemini Neural Voice"))
-        assertEquals("Added Voice", normalizeVoiceEngine("Cloned Voice"))
-        assertEquals("Device Voice", normalizeVoiceEngine("System Neural TTS"))
-        assertEquals("ARFIN Cloud Engine", normalizeAiProvider("Firebase AI Logic (Gemini)"))
+        assertEquals("Nusaiya (নুসাইয়া • প্রাণবন্ত)", displayMayaVoiceName("Aoede"))
+        assertEquals("Maya Soft (মায়া • মিষ্টি ও বাস্তব)", displayMayaVoiceName("Kore"))
+        assertEquals("Cartesia", normalizeVoiceEngine("Gemini Neural Voice"))
+        assertEquals("ElevenLabs", normalizeVoiceEngine("Eleven Labs"))
+        assertEquals("Permanent Voice", normalizeVoiceEngine("Device Voice"))
+        assertEquals("TURFA Cloud Engine", normalizeAiProvider("Firebase AI Logic (Gemini)"))
     }
 
     @Test
@@ -318,6 +318,6 @@ class ExampleUnitTest {
 
         val pacified2 = ArfinEmotionEngine.evaluateUserMessage("bhalobashi sweet sorry আর করবো না", pacified1.mood, pacified1.score)
         assertTrue("Expected warm/positive mood after reconciliation, got ${pacified2.mood} (${pacified2.score})", pacified2.score > 20)
-        assertTrue(ArfinEmotionEngine.speechDeliveryHint("Angry").contains("annoyance", ignoreCase = true))
+        assertTrue(ArfinEmotionEngine.speechDeliveryHint("Angry").contains("frustration", ignoreCase = true))
     }
 }

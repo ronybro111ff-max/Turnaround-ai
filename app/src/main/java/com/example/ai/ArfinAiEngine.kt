@@ -357,6 +357,9 @@ class ArfinAiEngine {
     ): GenerativeModel {
         val sysText = buildSystemInstructionText(settings, memories) +
             if (extraInstruction.isNotBlank()) "\n\n$extraInstruction" else ""
+        check(isFirebaseReady()) {
+            "Firebase এই APK-তে initialize হয়নি। Settings-এ Gemini API Key বসাও অথবা app/google-services.json সহ APK বিল্ড করো।"
+        }
         return Firebase.ai.generativeModel(
             modelName = modelName,
             generationConfig = generationConfig {
@@ -1249,16 +1252,21 @@ class ArfinAiEngine {
         level: ThinkingLevel,
         schema: Schema,
         settings: ArfinSettings
-    ): GenerativeModel = Firebase.ai.generativeModel(
-        modelName = modelName,
-        generationConfig = generationConfig {
-            responseMimeType = "application/json"
-            responseSchema = schema
-            maxOutputTokens = 4096
-            temperature = settings.temperature.coerceIn(0.0f, 1.0f)
-            thinkingConfig = thinkingConfig {
-                thinkingLevel = level
-            }
+    ): GenerativeModel {
+        check(isFirebaseReady()) {
+            "Firebase এই APK-তে initialize হয়নি। Settings-এ Gemini API Key বসাও অথবা app/google-services.json সহ APK বিল্ড করো।"
         }
-    )
+        return Firebase.ai.generativeModel(
+            modelName = modelName,
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = schema
+                maxOutputTokens = 4096
+                temperature = settings.temperature.coerceIn(0.0f, 1.0f)
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = level
+                }
+            }
+        )
+    }
 }

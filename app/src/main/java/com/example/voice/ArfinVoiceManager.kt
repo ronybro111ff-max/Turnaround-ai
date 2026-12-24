@@ -645,13 +645,11 @@ class ArfinVoiceManager(
             pendingSystemTts = Triple(cleanText, settings, activeClonedVoice)
             return
         }
-        val clone = activeClonedVoice?.takeIf {
-            settings.clonedVoiceEnabled || normalizeVoiceEngine(settings.voiceEngine) == "Added Voice"
-        }
-        _activeEngineUsed.value = if (clone != null) {
-            "Added Voice (${clone.name})"
-        } else {
-            "Device Voice (Bangla)"
+        val clone = activeClonedVoice?.takeIf { settings.clonedVoiceEnabled }
+        _activeEngineUsed.value = when {
+            clone != null -> "Clone (${clone.name})"
+            !geminiFailureNote.isNullOrBlank() -> "Permanent Voice (Fallback)"
+            else -> "Permanent Voice"
         }
         applyVoiceSettings(settings, activeClonedVoice)
 
